@@ -1,0 +1,79 @@
+# DotTape node on Cloudflare
+
+A read-only replica for authorized public `.tape` downloads. One Cloudflare Worker streams from one dedicated private R2 bucket. Start empty. Publishing a file requires a second, explicit release record. There is no upload route, bucket listing, default tape, account key or dependency on a particular player.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dottape/node-cloudflare)
+
+**Experimental template for public review.** Deployment creates resources in your Cloudflare account and may incur charges. Use **Use this template** on GitHub for a separate repository. Code and documentation licenses are pending. No license to distribute recordings is included.
+
+## What this node does
+
+| Request                              | Behaviour                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /healthz`                       | Worker liveness only                                                                                               |
+| `GET /.well-known/dottape-node.json` | Experimental capability description. No registration or availability claim                                         |
+| `GET /tapes/<sha256>.tape`           | Full archive or one HTTP byte range. Use the lowercase SHA-256 of the entire ZIP, distinct from the edition digest |
+| `HEAD`                               | Same public resources without response bodies                                                                      |
+
+Other read paths return 404. Writes return 405. A missing release is unavailable. Inconsistent release metadata or a failed storage check returns 503. Requests do not receive object metadata, private credentials or a directory of releases.
+
+## Run locally
+
+Use Node.js 24.22 or a compatible version in `package.json`, with npm. The pinned development tools come from Cloudflare's `cf init` workflow. No Cloudflare login is needed for local tests.
+
+```sh
+npm ci
+npm run check
+npm test -- --run
+npm run build
+npx cf deploy --dry-run
+npm run dev -- -- --host 127.0.0.1 --port 8894 --strictPort
+```
+
+From another terminal, try `curl http://127.0.0.1:8894/.well-known/dottape-node.json`. The endpoint describes the node even when no tapes are available. For a local read test, use only a public file you are entitled to distribute. Validate its format, credits and permissions separately. Run these commands from the repository root with the default Worker name.
+
+```sh
+set -eu
+FILE=/path/to/authorized.tape
+HASH=$(node scripts/prepare.mjs "$FILE")
+BUCKET=TAPES-dottape-node
+URL="http://127.0.0.1:8894/tapes/$HASH.tape"
+npx cf r2 objects put "public/$HASH.tape" --bucket-name "$BUCKET" --local --file "$FILE"
+curl -I "$URL" # 404 until the operator publishes the release record
+npx cf r2 objects put "published/$HASH.json" --bucket-name "$BUCKET" --local --file ".release/$HASH.json"
+curl -fsS "$URL" -o .release/download.tape
+cmp "$FILE" .release/download.tape
+curl -fsS -D - -H 'Range: bytes=0-99' "$URL" -o .release/first-block
+npx cf r2 objects delete "published/$HASH.json" --bucket-name "$BUCKET" --local --force
+curl -I "$URL" # 404 again
+```
+
+The helper hashes one file up to 256 MiB and writes local metadata. It neither validates a ZIP nor sends data. `TAPES-dottape-node` is the local simulation name for the default configuration. If you rename the Worker, check the local R2 binding in the development server.
+
+## Declare your service fee
+
+Edit `policy` in [src/pricing.ts](src/pricing.ts) and increase the positive integer revision when changing terms. The default is free. Choose one model per revision.
+
+| Example policy                                                     | Effect on the publisher                                                                                           |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `{revision: 1, model: "free"}`                                     | No service fee. DotTape uses this policy                                                                          |
+| `{revision: 2, model: "fixed", currency: "EUR", amountMinor: 200}` | €2 once per accepted publication on this node. Use an ISO 4217 currency code and its minor units                  |
+| `{revision: 3, model: "percentage", basisPoints: 500}`             | 5% per sold copy, excluding taxes and refunds. €8 net gives €0.40. Recalculate if a refund changes the net amount |
+
+The discovery response includes `pricing`, the payer and the basis. Record the publisher's acceptance of the node, exact terms and revision **before** publication, outside the public bucket. New terms cannot reprice earlier agreements. A second operator needs its own approval. Retries, resuming, re-downloading and switching replicas never incur a new fee. Keep the artist's price and any network fees separate. The template describes terms only. It never takes a payment, records a sale or enforces a paywall.
+
+## Deploy and operate
+
+1. Review costs and [Cloudflare deployment options](https://developers.cloudflare.com/workers/platform/deploy-buttons/). Pick a unique Worker name in `cloudflare.config.ts` before using the CLI. Keep R2 public access disabled, including `r2.dev`. Do not reuse a bucket containing private data.
+2. Use the deploy button **or**, after the local checks, run `npx cf auth login` and `npm run deploy` in your own project. These steps affect a real account. The R2 binding requests a new bucket at first deployment. For an existing dedicated bucket, use `bindings.r2({ name: "your-bucket-name" })`. Verify the binding, account and public Worker hostname. No custom domain is required.
+3. For an approved release, use the actual bucket name, a separately authorized operator credential and the same two PUT commands **without** `--local`. Treat writing the second object as public distribution. Never commit credentials or archives. Pin the exact bytes with a single-part PUT. The release record checks the length and R2 ETag for a storage mismatch. It does not authenticate a publisher. SHA-256 verification against independent trusted evidence stays with the client.
+4. Verify the full file and a byte range via the deployed HTTPS origin. Confirm that an unlisted object returns 404. Keep caching disabled and monitor usage. Every download can consume R2 operations. Protect the endpoint with a rate limit appropriate to your account.
+5. For withdrawal, delete the release record first on each authorized node, verify 404, then handle the underlying object according to retention policy. Do not overwrite an existing digest with changed bytes. A withdrawal cannot recall completed downloads or stop every stream already in progress.
+
+The public endpoints support cross-origin reads without credentials. A preflight request is answered with 204. Invalid or multiple byte ranges return 416. A stale `If-Range` triggers a complete response. Clients must replace partial bytes in that case.
+
+## Limits
+
+This is a distribution component for [DotTape federation](https://dottape.dev/rfc/0002/). A deployment is not an enrolled or verified federation member. It does not sign a registry, clear rights, inspect the audio, issue tokens or enforce private grants. Keep private copies, invitations, dedications, restricted streams and personal data elsewhere. Never use a secret URL as authorization.
+
+Two installations on the same infrastructure can fail together. Test each path with the other unavailable, including independent discovery and trusted file hashes. Verify the complete download against a trusted digest and validate the cassette in a compatible reader. A digest supplied by the same server cannot establish authorship.
