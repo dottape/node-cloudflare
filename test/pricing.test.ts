@@ -12,6 +12,9 @@ it("publishes the operator's versioned fee separately from download permissions"
 	]) {
 		expect(pricing).toMatchObject({
 			payer: "publisher",
+			scope: "selected-sales-node",
+			replicaFeeToPublisher: 0,
+			replicaSettlement: "within-sales-node-fee",
 			redownloadFee: 0,
 			retryFee: 0,
 			failoverFee: 0,

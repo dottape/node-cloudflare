@@ -4,7 +4,7 @@ type Terms =
 	| { model: "percentage"; basisPoints: number };
 
 // Edit this declaration before deployment. Increment revision for every change.
-export const policy: Terms & { revision: number } = { model: "free", revision: 1 };
+export const policy: Terms & { revision: number } = { model: "free", revision: 2 };
 
 function positive(n: number) {
 	return Number.isSafeInteger(n) && n > 0;
@@ -16,6 +16,9 @@ export function declarePricing(terms: Terms & { revision: number }) {
 	const common = {
 		revision: terms.revision,
 		payer: "publisher",
+		scope: "selected-sales-node",
+		replicaFeeToPublisher: 0,
+		replicaSettlement: "within-sales-node-fee",
 		redownloadFee: 0,
 		failoverFee: 0,
 		retryFee: 0,

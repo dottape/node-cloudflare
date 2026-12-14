@@ -52,7 +52,7 @@ The helper hashes one file up to 256 MiB and writes local metadata. It neither v
 
 ## Declare your service fee
 
-Edit `policy` in [src/pricing.ts](src/pricing.ts) and increase the positive integer revision when changing terms. The default is free. Choose one model per revision.
+Edit `policy` in [src/pricing.ts](src/pricing.ts) and increase the positive integer revision when changing terms. The default is free. Choose one model per revision. It applies only when the publisher selects this operator as the sole sales node for an edition.
 
 | Example policy                                                     | Effect on the publisher                                                                                           |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -60,7 +60,15 @@ Edit `policy` in [src/pricing.ts](src/pricing.ts) and increase the positive inte
 | `{revision: 2, model: "fixed", currency: "EUR", amountMinor: 200}` | €2 once per accepted publication on this node. Use an ISO 4217 currency code and its minor units                  |
 | `{revision: 3, model: "percentage", basisPoints: 500}`             | 5% per sold copy, excluding taxes and refunds. €8 net gives €0.40. Recalculate if a refund changes the net amount |
 
-The discovery response includes `pricing`, the payer and the basis. Record the publisher's acceptance of the node, exact terms and revision **before** publication, outside the public bucket. New terms cannot reprice earlier agreements. A second operator needs its own approval. Retries, resuming, re-downloading and switching replicas never incur a new fee. Keep the artist's price and any network fees separate. The template describes terms only. It never takes a payment, records a sale or enforces a paywall.
+### One sales node, one fee
+
+The discovery response scopes every offer to `pricing.scope = "selected-sales-node"`. A node serving as a replica charges the publisher zero (`replicaFeeToPublisher`), even if it advertises a percentage for its own sales. The buyer can choose a download source without changing the sale or its split. Retries, resuming, re-downloading and switching replicas never incur a new fee.
+
+The sales node agrees replica shares before publication, paid from its own fee (`replicaSettlement = "within-sales-node-fee"`). On a €10 net sale at 5%, the publisher keeps €9.50. A possible split of the €0.50 fee pays the sales node €0.30 and two replicas €0.10 each. This example does not set a default split. Shares cannot exceed the fee. A free node must arrange separate funding or use voluntary replicas.
+
+Keep the publisher's acceptance, the selected operator, exact terms, revision and agreed shares outside the public bucket. Preserve prior agreements. Record each sale once by its unique ID, even across failover. Apply only the adjustment after a refund, using the original terms. A fixed publication fee does not recur on each sale. Keep artist pricing and any network fees separate.
+
+The template declares terms only. It never takes a payment, records a sale, settles shares or enforces a paywall. Do not infer consent from discovery, replication or a download.
 
 ## Deploy and operate
 
