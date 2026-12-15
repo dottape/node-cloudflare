@@ -1,5 +1,8 @@
 import { env } from "cloudflare:workers";
 import { declarePricing, policy } from "./pricing.ts";
+import { createReadiness, telemetry, telemetryResponse } from "./telemetry.ts";
+
+const readiness = createReadiness((key) => env.TAPES.head(key));
 
 const common = {
 	"Cache-Control": "no-store, no-transform",
@@ -12,6 +15,7 @@ const capabilities = {
 	download: "/tapes/{sha256}.tape",
 	ranges: "bytes",
 	privateDelivery: false,
+	telemetry,
 	pricing: declarePricing(policy),
 };
 
@@ -22,6 +26,20 @@ function empty(status: number, extra: Record<string, string> = {}) {
 function json(data: unknown, head: boolean) {
 	return new Response(head ? null : JSON.stringify(data), {
 		headers: { ...common, "Content-Type": "application/json; charset=utf-8" },
+	});
+}
+
+async function verification(head: boolean) {
+	const proof = await env.TAPES.get("verification/domain.txt");
+	if (!proof) return empty(404);
+	if (proof.size !== 64) {
+		await proof.body.cancel();
+		return empty(404);
+	}
+	const token = await proof.text();
+	if (!/^[a-f0-9]{64}$/.test(token)) return empty(404);
+	return new Response(head ? null : token, {
+		headers: { ...common, "Content-Type": "text/plain; charset=utf-8", "Content-Length": "64" },
 	});
 }
 
@@ -39,7 +57,11 @@ function byteRange(value: string, size: number) {
 
 type Release = { sha256: string; bytes: number; etag: string };
 
-async function download(request: Request, hash: string) {
+type Pin = Pick<Release, "bytes" | "etag">;
+
+async function download(request: Request, hash: string, pins?: ReadonlyMap<string, Pin>) {
+	const pin = pins?.get(hash);
+	if (pins && !pin) return empty(404);
 	const marker = await env.TAPES.get(`published/${hash}.json`);
 	if (!marker) return empty(404);
 	if (marker.size > 1024) {
@@ -49,6 +71,7 @@ async function download(request: Request, hash: string) {
 	const release = await marker.json<Release>();
 	if (
 		release.sha256 !== hash ||
+		(pin && (release.bytes !== pin.bytes || release.etag !== pin.etag)) ||
 		!Number.isSafeInteger(release.bytes) ||
 		release.bytes < 1 ||
 		typeof release.etag !== "string" ||
@@ -99,25 +122,33 @@ async function download(request: Request, hash: string) {
 	});
 }
 
-export default {
-	async fetch(request: Request): Promise<Response> {
-		const head = request.method === "HEAD";
-		if (request.method === "OPTIONS") {
-			return empty(204, {
-				"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-				"Access-Control-Allow-Headers": "Range, If-Range, If-None-Match",
-			});
-		}
-		if (request.method !== "GET" && !head) return empty(405, { Allow: "GET, HEAD, OPTIONS" });
-		const path = new URL(request.url).pathname;
-		if (path === "/healthz") return json({ ok: true }, head);
-		if (path === "/.well-known/dottape-node.json") return json(capabilities, head);
-		const match = /^\/tapes\/([0-9a-f]{64})\.tape$/.exec(path);
-		if (!match) return empty(404);
-		try {
-			return await download(request, match[1]);
-		} catch {
-			return empty(503);
-		}
-	},
-} satisfies ExportedHandler;
+export function createNode(pins?: ReadonlyMap<string, Pin>) {
+	return {
+		async fetch(request: Request): Promise<Response> {
+			const head = request.method === "HEAD";
+			if (request.method === "OPTIONS") {
+				return empty(204, {
+					"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+					"Access-Control-Allow-Headers": "Range, If-Range, If-None-Match",
+				});
+			}
+			if (request.method !== "GET" && !head) return empty(405, { Allow: "GET, HEAD, OPTIONS" });
+			const path = new URL(request.url).pathname;
+			if (path === telemetry.health) return json({ ok: true }, head);
+			if (path === telemetry.ready || path === telemetry.metrics) {
+				return telemetryResponse(path, await readiness(), head, common);
+			}
+			if (path === "/.well-known/dottape-node.json") return json(capabilities, head);
+			try {
+				if (path === "/.well-known/dottape-verification.txt") return await verification(head);
+				const match = /^\/tapes\/([0-9a-f]{64})\.tape$/.exec(path);
+				if (!match) return empty(404);
+				return await download(request, match[1], pins);
+			} catch {
+				return empty(503);
+			}
+		},
+	} satisfies ExportedHandler;
+}
+
+export default createNode();

@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
+import demos from "../src/demos.ts";
 
 async function request(path: string, status: number, init?: RequestInit) {
 	const res = await exports.default.fetch("https://example.com" + path, init);
@@ -34,6 +35,12 @@ it("reports health and capabilities without inventory or automatic registration"
 		else
 			expect(data).toMatchObject({
 				privateDelivery: false,
+				telemetry: {
+					health: "/healthz",
+					ready: "/readyz",
+					metrics: "/metrics",
+					format: "prometheus-0.0.4",
+				},
 				ranges: "bytes",
 				download: "/tapes/{sha256}.tape",
 			});
@@ -129,4 +136,72 @@ it("allows cross-origin range reads without credentials or write access", async 
 	expect(res.headers.has("Access-Control-Allow-Credentials")).toBe(false);
 	expect(res.headers.get("Access-Control-Allow-Methods")).toBe("GET, HEAD, OPTIONS");
 	expect(res.headers.get("Access-Control-Allow-Headers")).toContain("If-Range");
+});
+
+it("serves only the current, well-formed public verification challenge", async () => {
+	const path = "/.well-known/dottape-verification.txt";
+	const key = "verification/domain.txt";
+	const challenge = "abcdef01".repeat(8);
+	await request(path, 404);
+	for (const value of [
+		challenge + "\n",
+		challenge.slice(1),
+		challenge.toUpperCase(),
+		"x".repeat(64),
+		"a".repeat(8192),
+	]) {
+		await env.TAPES.put(key, value);
+		expect(await (await request(path, 404)).text()).toBe("");
+		await request(path, 404, { method: "HEAD" });
+	}
+	await env.TAPES.put(key, challenge);
+	const res = await request(path, 200);
+	expect(res.headers.get("Content-Type")).toContain("text/plain");
+	expect(await res.text()).toBe(challenge);
+	const head = await request(path, 200, { method: "HEAD" });
+	expect(head.headers.get("Content-Length")).toBe("64");
+	expect(await head.text()).toBe("");
+	await request("/" + key, 404);
+	await request(path, 405, { method: "PUT" });
+	await env.TAPES.delete(key);
+	await request(path, 404);
+});
+
+it("exposes only aggregate liveness and readiness, including with an empty bucket", async () => {
+	expect(await (await request("/readyz", 200)).json()).toEqual({ ready: true });
+	const res = await request("/metrics", 200);
+	expect(res.headers.get("Content-Type")).toContain("text/plain; version=0.0.4");
+	expect(await res.text()).toBe(
+		"# TYPE dottape_node_live gauge\ndottape_node_live 1\n# TYPE dottape_node_ready gauge\ndottape_node_ready 1\n",
+	);
+	for (const url of ["/readyz", "/metrics"]) {
+		expect(await (await request(url, 200, { method: "HEAD" })).text()).toBe("");
+		await request(url, 405, { method: "POST" });
+	}
+});
+
+it("limits demo deployments even if a fourth release is marked public", async () => {
+	const { path } = await fixture("not a reviewed demo");
+	await request(path, 200);
+	for (const init of [{}, { method: "HEAD" }, { headers: { Range: "bytes=0-1" } }]) {
+		const res = await demos.fetch(new Request("https://example.com" + path, init));
+		expect(res.status).toBe(404);
+	}
+});
+
+it("requires a release marker and rejects replacement bytes at a demo path", async () => {
+	for (const hash of [
+		"25b385ed5b82244731740a05253db0f1c62f40dfc8cfceaaecd5493a2cef885b",
+		"9ba35f94046fbe17b1a7fd895fef21d00230425ec88ea16e215b316463c0eaf4",
+		"b3e99ddd02e0ad0f36ccd891ab975b82083e20c3379d0ef3f5e09b9ccbd493b7",
+	]) {
+		const url = "https://example.com/tapes/" + hash + ".tape";
+		const object = await env.TAPES.put("public/" + hash + ".tape", "other");
+		expect((await demos.fetch(new Request(url))).status).toBe(404);
+		await env.TAPES.put(
+			"published/" + hash + ".json",
+			JSON.stringify({ sha256: hash, bytes: 5, etag: object?.etag }),
+		);
+		expect((await demos.fetch(new Request(url))).status).toBe(503);
+	}
 });

@@ -8,12 +8,15 @@ A read-only replica for authorized public `.tape` downloads. One Cloudflare Work
 
 ## What this node does
 
-| Request                              | Behaviour                                                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /healthz`                       | Worker liveness only                                                                                               |
-| `GET /.well-known/dottape-node.json` | Experimental capability description. No registration or availability claim                                         |
-| `GET /tapes/<sha256>.tape`           | Full archive or one HTTP byte range. Use the lowercase SHA-256 of the entire ZIP, distinct from the edition digest |
-| `HEAD`                               | Same public resources without response bodies                                                                      |
+| Request                                     | Behaviour                                                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /healthz`                              | Worker liveness only                                                                                               |
+| `GET /readyz`                               | R2 reachable (200) or unavailable (503)                                                                            |
+| `GET /metrics`                              | Prometheus 0.0.4 text with two gauges, HTTP 200 even during an R2 outage                                           |
+| `GET /.well-known/dottape-node.json`        | Experimental capability description. No registration or availability claim                                         |
+| `GET /.well-known/dottape-verification.txt` | Optional public domain challenge. Missing or invalid challenges return 404                                         |
+| `GET /tapes/<sha256>.tape`                  | Full archive or one HTTP byte range. Use the lowercase SHA-256 of the entire ZIP, distinct from the edition digest |
+| `HEAD`                                      | Same public resources without response bodies                                                                      |
 
 Other read paths return 404. Writes return 405. A missing release is unavailable. Inconsistent release metadata or a failed storage check returns 503. Requests do not receive object metadata, private credentials or a directory of releases.
 
@@ -50,6 +53,51 @@ curl -I "$URL" # 404 again
 
 The helper hashes one file up to 256 MiB and writes local metadata. It neither validates a ZIP nor sends data. `TAPES-dottape-node` is the local simulation name for the default configuration. If you rename the Worker, check the local R2 binding in the development server.
 
+## Prove control of a node origin
+
+A registry can issue a random public challenge for one operator, node and exact HTTPS origin. Place only that challenge in the private bucket at `verification/domain.txt`. The Worker serves exactly 64 lowercase hexadecimal characters without a newline. Use a dedicated bucket and hostname for each node. A verifier should check the exact URL without redirects, expire challenges and accept each only once. Remove the object once checked. Control of a hostname does not confer publication rights, authorize a player to embed another site or prove custody of a tape.
+
+For a **local simulation** with the development server running, generate a test challenge in place of a registry-issued value. Never use a credential or signing key.
+
+```sh
+mkdir -p .release
+node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > .release/domain.txt
+npx cf r2 objects put verification/domain.txt --bucket-name TAPES-dottape-node --local --file .release/domain.txt
+curl -fsS http://127.0.0.1:8894/.well-known/dottape-verification.txt | cmp - .release/domain.txt
+npx cf r2 objects delete verification/domain.txt --bucket-name TAPES-dottape-node --local --force
+```
+
+## Monitor another operator’s node
+
+Read the `telemetry` field at `/.well-known/dottape-node.json` on a previously approved origin. Use only its fixed relative paths. `/healthz` returns `{"ok":true}` without accessing storage. `/readyz` returns `{"ready":true}` when an R2 HEAD of the fixed key `verification/readiness` succeeds, even when the object is absent. An error or a two-second timeout yields `{"ready":false}`. Neither response proves that an edition is available. Verify each authorized replica separately against the trusted archive digest.
+
+`/metrics` returns two unlabeled [Prometheus text gauges](https://prometheus.io/docs/instrumenting/exposition_formats/), `dottape_node_live 1` and `dottape_node_ready 0` or `1`. A failed scrape means status unknown. The Worker emits no identifiers, playback events, logs or traces through these endpoints. It never pushes to a collector. The hosting platform may separately record requests.
+
+Each scrape consumes a Worker request. Both storage-aware routes share one probe per ten-second window within a warm isolate, including concurrent requests and failures. Cold starts and other isolates can increase R2 operations. Apply rate limits at the edge and budget for public traffic.
+
+For a local test, use an OpenTelemetry Collector distribution containing the [Prometheus receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/prometheusreceiver) and debug exporter on the same host as the local Worker. The example prints metrics locally. For production, select an approved HTTPS target and configure the operator’s own metrics backend.
+
+```yaml
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: dottape
+          scrape_interval: 60s
+          scrape_timeout: 5s
+          follow_redirects: false
+          static_configs:
+            - targets: ["127.0.0.1:8894"]
+exporters:
+  debug:
+    verbosity: detailed
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      exporters: [debug]
+```
+
 ## Declare your service fee
 
 Edit `policy` in [src/pricing.ts](src/pricing.ts) and increase the positive integer revision when changing terms. The default is free. Choose one model per revision. It applies only when the publisher selects this operator as the sole sales node for an edition.
@@ -69,6 +117,26 @@ The sales node agrees replica shares before publication, paid from its own fee (
 Keep the publisher's acceptance, the selected operator, exact terms, revision and agreed shares outside the public bucket. Preserve prior agreements. Record each sale once by its unique ID, even across failover. Apply only the adjustment after a refund, using the original terms. A fixed publication fee does not recur on each sale. Keep artist pricing and any network fees separate.
 
 The template declares terms only. It never takes a payment, records a sale, settles shares or enforces a paywall. Do not infer consent from discovery, replication or a download.
+
+## Reference demo deployments
+
+The default configuration remains a general-purpose replica. Two explicit modes are reserved for the reference operators. Each uses a separate pre-existing private R2 bucket with public bucket access disabled. The Worker serves its production hostname only, with Workers.dev and preview URLs disabled.
+
+| Mode            | Worker               | Hostname             | Bucket                  |
+| --------------- | -------------------- | -------------------- | ----------------------- |
+| `dottape-demo`  | `dottape-demo-node`  | `tapes.dottape.dev`  | `dottape-public-demos`  |
+| `unstream-demo` | `unstream-demo-node` | `tapes.unstream.app` | `unstream-public-demos` |
+
+Both use [the restricted entrypoint](src/demos.ts). Only _Harbour Lights_, its illustrated edition and _On the way home_ are eligible. Each still needs the exact archive and release record described above, uploaded separately to each bucket via single-part PUTs. A fourth release record cannot add another tape. Remove the release record to withdraw a demo. Keep user content out of both buckets.
+
+Review the build locally without provisioning or deploying anything.
+
+```sh
+npx cf deploy --mode dottape-demo --no-provision --dry-run
+npx cf deploy --mode unstream-demo --no-provision --dry-run
+```
+
+For an authorized release remove only `--dry-run` from the intended command. Confirm the mode before every deploy. Deployment applies the custom domain. Build each mode separately and avoid reusing prebuilt output from the other operator.
 
 ## Deploy and operate
 
