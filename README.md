@@ -1,10 +1,30 @@
 # DotTape node on Cloudflare
 
-A read-only replica for authorized public `.tape` downloads. One Cloudflare Worker streams from one dedicated private R2 bucket. Start empty. Publishing a file requires a second, explicit release record. There is no upload route, bucket listing, default tape, account key or dependency on a particular player.
+Serve authorized public `.tape` files from a private R2 bucket through a read-only Cloudflare Worker. A new node starts empty. Uploading an archive alone leaves it inaccessible until the operator publishes its release record.
+
+[Network](https://network.dottape.dev/) · [Catalog](https://registry.dottape.dev/) · [Downloads by node](https://stats.dottape.dev/#nodes) · [Federation RFC](https://dottape.dev/rfc/0002/) · [Source format](https://github.com/dottape/dottape.dev)
+
+![Release record, node storage check and public cassette download](docs/node-blueprint.svg)
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dottape/node-cloudflare)
 
 **Experimental template for public review.** Deployment creates resources in your Cloudflare account and may incur charges. Use **Use this template** on GitHub for a separate repository. Code and documentation licenses are pending. No license to distribute recordings is included.
+
+## How a release becomes available
+
+The publisher clears distribution rights and chooses an operator. The operator validates the archive and writes both objects. The registry can list approved copies. A listener can download from any eligible replica, then verify the complete file against a trusted digest in a compatible reader.
+
+The Worker treats [v0.1](https://dottape.dev/spec/v0.1/) and experimental [v0.2 portable-alpha1](https://dottape.dev/spec/v0.2/) archives as opaque bytes. It neither parses the manifest nor decodes audio. The [reference deployments](#reference-demo-deployments) allow only three pinned v0.1 demos. The general template has no upload route, bucket listing, default tape or player requirement.
+
+```mermaid
+flowchart TD
+    A["Request a public archive by SHA-256"] --> B{"Release record present?"}
+    B -->|No| C["404 · No public copy"]
+    B -->|Yes| D{"Valid record and matching size and ETag?"}
+    D -->|No| E["503 · Withhold the file"]
+    D -->|Yes| F["Stream the requested bytes from private R2"]
+    F --> G["Reader verifies the complete archive"]
+```
 
 ## What this node does
 
@@ -135,7 +155,23 @@ Only the two configured demo nodes report deliveries. The generic template sends
 
 Each report includes only the node origin, archive SHA-256, Unix time in milliseconds, fresh random nonce and HMAC-SHA256 signature. The demo node uses its own domain proof key with a distinct `dottape-delivery-v1` message prefix. It forwards no client headers, address or listener ID. The node streams the file once and reports in the background with a three-second timeout and no retry. Missed reports can undercount deliveries. Public totals follow the [weekly aggregation policy](https://dottape.dev/open-analytics/).
 
+[Open Analytics Live](https://stats.dottape.dev/#nodes) shows each eligible node’s complete downloads and share for the selected period. A delivery does not establish a play. [Plays by player](https://stats.dottape.dev/#players) count separately with consent, including recognized public copies opened locally. See [counting rules](https://dottape.dev/open-analytics/) and [privacy](https://dottape.dev/privacy/).
+
 ### Renew domain control
+
+The [registry monitor](https://github.com/dottape/dottape.dev/blob/main/scripts/federation/production.md) checks demo node health and archive ranges every five minutes and complete hashes hourly. At activation and within seven days of expiry, renewal requires a fresh proof and new full-file checks. The registry can extend matching, unexpired managed grants for 30 days. A failed check leaves the original deadline in force. An expired grant or a different operator or domain needs a new review.
+
+```mermaid
+sequenceDiagram
+    participant R as Registry
+    participant N as Approved demo node
+    R->>N: Fresh challenge over HTTPS
+    N-->>R: Domain proof
+    R->>R: Verify the proof for this origin
+    R->>N: Fetch each pinned archive as a probe
+    N-->>R: Complete bytes
+    R->>R: Check hashes and current grants before renewal
+```
 
 Only the two demo modes support automated checks. The registry requests `GET /.well-known/dottape-verification.txt?challenge=<nonce>` directly on the configured HTTPS origin. Use a fresh, random, single-use 64-character lowercase hexadecimal nonce. The Worker accepts exactly one canonical query and responds with 64 lowercase hexadecimal characters, no trailing newline and `Cache-Control: no-store`. Invalid queries, a mismatched origin or a missing or invalid secret return 404. A request without a query keeps the separate static R2 flow.
 
@@ -173,3 +209,7 @@ The public endpoints support cross-origin reads without credentials. A preflight
 This is a distribution component for [DotTape federation](https://dottape.dev/rfc/0002/). A deployment is not an enrolled or verified federation member. It does not sign a registry, clear rights, inspect the audio, issue tokens or enforce private grants. Keep private copies, invitations, dedications, restricted streams and personal data elsewhere. Never use a secret URL as authorization.
 
 Two installations on the same infrastructure can fail together. Test each path with the other unavailable, including independent discovery and trusted file hashes. Verify the complete download against a trusted digest and validate the cassette in a compatible reader. A digest supplied by the same server cannot establish authorship.
+
+## Contribute
+
+Read the [roadmap](https://dottape.dev/roadmap/) and [governance](https://dottape.dev/governance/). Bring a replica failure, an availability test or a pricing question to the [RFC 0002 discussion](https://dottape.dev/rfc/0002/#discussion) or [DotTape Community](https://dottape.dev/community/). Use synthetic examples and keep credentials, private archives and request logs out of public discussions.

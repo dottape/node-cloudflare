@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="304" viewBox="0 0 960 304" fill="none" stroke="#181a1b" stroke-width="1.25" role="img" aria-labelledby="name description">
+  <title id="name">DotTape · Public replica</title>
+  <desc id="description">A release record with the archive hash, size and ETag, a node shown in front elevation and a cassette ready for download.</desc>
+  <!-- Rack and cassette geometry from dottape/dottape.dev at 9c56fb2, network.mjs and sale.svg. -->
+  <defs>
+    <g id="rack-bolt">
+      <circle r="3.3"/><circle r="2.1" stroke-width=".55"/>
+      <path d="M-1.6 1.6l3.2-3.2"/>
+    </g>
+    <g id="rack-vent" stroke-width=".8">
+      <path d="M0 0v9M3.2 0v9M6.4 0v9M9.6 0v9M12.8 0v9M16 0v9M19.2 0v9M22.4 0v9M25.6 0v9M28.8 0v9M32 0v9M35.2 0v9M38.4 0v9M41.6 0v9M44.8 0v9"/>
+    </g>
+    <g id="rack-tray">
+      <rect width="100" height="26" rx="1.8"/>
+      <rect x="3" y="3" width="94" height="20" rx="1" stroke-width=".65"/>
+      <path d="M12 3v20m64-20v20M7 8v10m2-10v10M81 8h11v10H81Z"/>
+      <path d="M84 11h5m-5 3h5" stroke-width=".75"/>
+      <use href="#rack-vent" x="21" y="8.5"/>
+    </g>
+    <g id="rack-body">
+      <rect width="244" height="152" rx="3" fill="#fbfbf8" stroke-width="1.4"/>
+      <path d="M12 0v152M232 0v152M15 0v152M229 0v152"/>
+      <use href="#rack-bolt" x="6" y="10"/><use href="#rack-bolt" x="6" y="54"/><use href="#rack-bolt" x="6" y="98"/><use href="#rack-bolt" x="6" y="142"/><use href="#rack-bolt" x="238" y="10"/><use href="#rack-bolt" x="238" y="54"/><use href="#rack-bolt" x="238" y="98"/><use href="#rack-bolt" x="238" y="142"/>
+      <rect x="18" y="4" width="208" height="25" rx="2"/>
+      <path d="M47 4v25M172 4v25M177 12h24v9h-24zM181 15h16m-16 3h16" stroke-width=".8"/>
+      <circle cx="213" cy="16.5" r="6.5"/>
+      <path d="M213 12v4m-2.6-2a3.7 3.7 0 1 0 5.2 0"/>
+      <use href="#rack-tray" x="20" y="34"/><use href="#rack-tray" x="124" y="34"/><use href="#rack-tray" x="20" y="63"/><use href="#rack-tray" x="124" y="63"/><use href="#rack-tray" x="20" y="92"/><use href="#rack-tray" x="124" y="92"/>
+      <rect x="18" y="123" width="208" height="25" rx="2"/>
+      <use href="#rack-vent" x="25" y="131"/><use href="#rack-vent" x="172" y="131"/>
+      <g transform="translate(79 129)">
+        <path d="M0 0h19v13H0zM3 3h13v6h-4v2H7V9H3z" stroke-width=".85"/>
+        <path d="M6 3v2m2-2v2m2-2v2m2-2v2" stroke-width=".6"/>
+      </g><g transform="translate(101 129)">
+        <path d="M0 0h19v13H0zM3 3h13v6h-4v2H7V9H3z" stroke-width=".85"/>
+        <path d="M6 3v2m2-2v2m2-2v2m2-2v2" stroke-width=".6"/>
+      </g><g transform="translate(123 129)">
+        <path d="M0 0h19v13H0zM3 3h13v6h-4v2H7V9H3z" stroke-width=".85"/>
+        <path d="M6 3v2m2-2v2m2-2v2m2-2v2" stroke-width=".6"/>
+      </g><g transform="translate(145 129)">
+        <path d="M0 0h19v13H0zM3 3h13v6h-4v2H7V9H3z" stroke-width=".85"/>
+        <path d="M6 3v2m2-2v2m2-2v2m2-2v2" stroke-width=".6"/>
+      </g>
+    </g>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M-1 1 1-1M0 5 5 0M4 6 6 4" stroke-width=".8"/>
+    </pattern>
+    <g id="bolt" stroke-width=".85">
+      <circle r="3.1"/><path d="M-1.6-1.6l3.2 3.2m0-3.2-3.2 3.2"/>
+    </g>
+    <g id="reel" stroke-width="1">
+      <circle r="16.8"/><circle r="14.8" stroke-width=".65"/><circle r="11.5"/>
+      <path d="M0-11v4m0 14v4M-9.5-5.5l3.5 2m12 7 3.5 2M-9.5 5.5l3.5-2m12-7 3.5-2" stroke-width="2.7"/>
+    </g>
+    <g id="tape" stroke-width="1.25">
+      <rect width="216" height="138" rx="6" fill="#fbfbf8"/>
+      <rect x="2.3" y="2.3" width="211.4" height="133.4" rx="4" stroke-width=".7"/>
+      <path d="M19 0v3h20V0m138 0v3h20V0M14 5h188M4 103h208M4 107h208M4 110h208" stroke-width=".8"/>
+      <rect x="10" y="12" width="196" height="88" rx="5"/>
+      <rect x="12" y="14" width="192" height="84" rx="3" stroke-width=".6"/>
+      <path d="M12 40h192M12 43h192M12 90h192M12 93h192" stroke-width=".85"/>
+      <rect x="38" y="46" width="140" height="41" rx="20"/>
+      <rect x="40" y="48" width="136" height="37" rx="18" stroke-width=".65"/>
+      <use href="#reel" x="61" y="66.5"/><use href="#reel" x="155" y="66.5"/>
+      <rect x="81" y="54" width="54" height="25" rx="1.8"/>
+      <path d="M82 55h15q3 11 0 23H82ZM134 55h-9q-4 11 0 23h9Z" fill="url(#hatch)" stroke-width=".7"/>
+      <path d="M99 55q3 11 0 23m24-23q-4 11 0 23M103 54v3m5-3v5m5-5v3m-5 17v5" stroke-width=".75"/>
+      <path d="M30 138l9-32h138l9 32Z" fill="#fbfbf8"/>
+      <path d="M33 136l8-28h134l8 28ZM74 136v-5h7v5m54 0v-5h7v5M99 136v-9h18v9" stroke-width=".8"/>
+      <use href="#bolt" x="8" y="8"/><use href="#bolt" x="208" y="8"/>
+      <use href="#bolt" x="8" y="130"/><use href="#bolt" x="208" y="130"/><use href="#bolt" x="108" y="115"/>
+      <g stroke-width=".9">
+        <circle cx="61" cy="125" r="4.3"/><circle cx="155" cy="125" r="4.3"/>
+        <rect x="77" y="116" width="8" height="8" rx="2"/><rect x="131" y="116" width="8" height="8" rx="2"/>
+        <circle cx="19" cy="119" r="5"/><circle cx="197" cy="119" r="5"/>
+        <path d="M12 119h14m-7-7v14M190 119h14m-7-7v14M54 125h14m-7-7v14M148 125h14m-7-7v14" stroke-width=".6"/>
+      </g>
+    </g>
+    <style>
+      text { font-family: Menlo, Consolas, monospace; font-size: 15px; fill: #181a1b; stroke: none; }
+      .axis { stroke-width: .8; stroke-dasharray: 11 4 2 4; }
+      .label { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 19px; font-weight: bold; }
+      .signal { stroke-width: 1.4; fill: #b63812; }
+      @media (prefers-color-scheme: dark) {
+        svg { stroke: #f3f3ee }
+        text, [fill="#181a1b"] { fill: #f3f3ee }
+        [fill="#fbfbf8"] { fill: #181a1b }
+        .signal, [fill="#b63812"] { fill: #ff9167 }
+        [stroke="#b63812"] { stroke: #ff9167 }
+      }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="302" fill="#fbfbf8"/>
+  <rect x="20" y="15" width="44" height="13" fill="url(#hatch)" stroke="none"/>
+  <text x="79" y="27" letter-spacing="1.1">DOTTAPE / PUBLIC REPLICA</text>
+  <text x="940" y="27" text-anchor="end">CLOUDFLARE · WORKER + R2</text>
+  <path d="M1 43H959M1 261H959M306 261V303M641 261V303"/>
+  <path class="axis" d="M152 52V252M473 52V252M801 52V252M16 152H944"/>
+  <g transform="translate(70 72)">
+    <path d="M0 0H142L164 22V160H0Z" fill="#fbfbf8"/>
+    <path d="M142 0V22H164M9 35H155M9 74H155M9 104H155M9 134H155"/>
+    <text class="label" x="13" y="25">Release</text>
+    <text x="13" y="62">SHA-256</text><text x="13" y="94">Bytes</text><text x="13" y="124">ETag</text>
+    <path d="M131 55l5 5 10-12M131 86l5 5 10-12M131 116l5 5 10-12" stroke-width="2"/>
+    <rect x="10" y="141" width="144" height="12" stroke="none" fill="url(#hatch)"/>
+  </g>
+  <use href="#rack-body" x="351" y="76"/>
+  <text x="460" y="98" text-anchor="middle" font-weight="bold">NODE</text>
+  <circle cx="383" cy="92.5" r="4.3" class="signal"/>
+  <use href="#tape" transform="translate(682 76) scale(1.1)"/>
+  <text x="706" y="113" class="label">Harbour Lights</text>
+  <text x="883" y="113" class="label">A</text>
+  <path d="M234 152H351m-8-5 8 5-8 5M595 152H682m-8-5 8 5-8 5"/>
+  <circle class="signal" cx="291" cy="152" r="4"/><circle class="signal" cx="637" cy="152" r="4"/>
+  <g text-anchor="middle" letter-spacing=".8">
+    <text x="153" y="288">01 / RELEASE RECORD</text>
+    <text x="473" y="288">02 / STORAGE CHECK</text>
+    <text x="801" y="288">03 / .TAPE DOWNLOAD</text>
+  </g>
+</svg>
