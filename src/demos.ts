@@ -1,3 +1,4 @@
+import { countDelivery } from "./delivery.ts";
 import { createNode } from "./index.ts";
 
 // Single-part upload validators for the three reviewed archives. Each replica
@@ -20,4 +21,66 @@ const demos = new Map([
 	],
 ]);
 
-export default createNode(demos);
+const replica = createNode(demos);
+const proofPath = "/.well-known/dottape-verification.txt";
+const hex = /^[0-9a-f]{64}$/;
+const utf8 = new TextEncoder();
+const proofHeaders = {
+	"Cache-Control": "no-store, no-transform",
+	"Content-Type": "text/plain; charset=utf-8",
+	"X-Content-Type-Options": "nosniff",
+};
+
+interface ProofBindings {
+	DOMAIN_PROOF_ORIGIN?: string;
+	DOMAIN_PROOF_KEY?: string;
+}
+
+export default {
+	async fetch(
+		request: Request,
+		bindings: ProofBindings = {},
+		ctx?: Pick<ExecutionContext, "waitUntil">,
+	): Promise<Response> {
+		const url = new URL(request.url);
+		if (url.pathname !== proofPath || !request.url.includes("?")) {
+			const response = await replica.fetch(request);
+			return countDelivery(
+				request,
+				response,
+				demos,
+				bindings.DOMAIN_PROOF_ORIGIN,
+				bindings.DOMAIN_PROOF_KEY,
+				ctx,
+			);
+		}
+
+		const { DOMAIN_PROOF_ORIGIN: origin, DOMAIN_PROOF_KEY: secret } = bindings;
+		const challenge = url.searchParams.get("challenge");
+		if (
+			request.method !== "GET" ||
+			(origin !== "https://tapes.dottape.dev" && origin !== "https://tapes.unstream.app") ||
+			typeof secret !== "string" ||
+			!hex.test(secret) ||
+			!challenge ||
+			!hex.test(challenge) ||
+			request.url !== origin + proofPath + "?challenge=" + challenge
+		) {
+			return new Response(null, { status: 404, headers: proofHeaders });
+		}
+
+		const key = await crypto.subtle.importKey(
+			"raw",
+			utf8.encode(secret),
+			{ name: "HMAC", hash: "SHA-256" },
+			false,
+			["sign"],
+		);
+		const message = utf8.encode(`dottape-node-proof-v1\n${origin}\n${challenge}`);
+		const signature = await crypto.subtle.sign("HMAC", key, message);
+		const body = Array.from(new Uint8Array(signature), (byte) =>
+			byte.toString(16).padStart(2, "0"),
+		).join("");
+		return new Response(body, { headers: proofHeaders });
+	},
+};

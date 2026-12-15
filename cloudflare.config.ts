@@ -15,7 +15,11 @@ export default defineConfig(({ mode }) => {
 				workersDev: false,
 				previewUrls: false,
 				domains: [{ hostname, production: true, previews: false }],
-				env: { TAPES: bindings.r2({ name: bucket }) },
+				env: {
+					TAPES: bindings.r2({ name: bucket }),
+					DOMAIN_PROOF_ORIGIN: bindings.text("https://" + hostname),
+					DOMAIN_PROOF_KEY: bindings.secret(),
+				},
 			},
 		};
 	}

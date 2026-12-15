@@ -129,11 +129,31 @@ The default configuration remains a general-purpose replica. Two explicit modes 
 
 Both use [the restricted entrypoint](src/demos.ts). Only _Harbour Lights_, its illustrated edition and _On the way home_ are eligible. Each still needs the exact archive and release record described above, uploaded separately to each bucket via single-part PUTs. A fourth release record cannot add another tape. Remove the release record to withdraw a demo. Keep user content out of both buckets.
 
-Review the build locally without provisioning or deploying anything.
+### Count full public deliveries
+
+Only the two configured demo nodes report deliveries. The generic template sends no reports. For a released, pinned archive, a successful full GET stream triggers one signed POST to `https://dottape.dev/api/analytics/delivery`. HEAD, Range (even a full fallback), failed transfers and requests with `X-DotTape-Probe: 1` are excluded. Set that header on technical checks. The counter measures completed server responses. It cannot tell who saved a file or played a track. A repeat download may count again.
+
+Each report includes only the node origin, archive SHA-256, Unix time in milliseconds, fresh random nonce and HMAC-SHA256 signature. The demo node uses its own domain proof key with a distinct `dottape-delivery-v1` message prefix. It forwards no client headers, address or listener ID. The node streams the file once and reports in the background with a three-second timeout and no retry. Missed reports can undercount deliveries. Public totals follow the [weekly aggregation policy](https://dottape.dev/open-analytics/).
+
+### Renew domain control
+
+Only the two demo modes support automated checks. The registry requests `GET /.well-known/dottape-verification.txt?challenge=<nonce>` directly on the configured HTTPS origin. Use a fresh, random, single-use 64-character lowercase hexadecimal nonce. The Worker accepts exactly one canonical query and responds with 64 lowercase hexadecimal characters, no trailing newline and `Cache-Control: no-store`. Invalid queries, a mismatched origin or a missing or invalid secret return 404. A request without a query keeps the separate static R2 flow.
+
+The HMAC-SHA256 key is the literal UTF-8 encoding of `DOMAIN_PROOF_KEY`, exactly 64 lowercase hexadecimal characters. Do not hex-decode it. Sign the UTF-8 bytes of the following three lines with LF separators and **no final newline**. Replace the placeholders with the configured HTTPS origin without a trailing slash and the nonce.
+
+```text
+dottape-node-proof-v1
+<origin>
+<nonce>
+```
+
+The registry must bind the challenge to one node and origin, reject redirects, compare the response in constant time and reject expired or reused challenges. This endpoint is stateless. The proof does not authorize distribution or certify availability.
+
+Use a separate secret per node, shared only with the verifier. Prepare a private JSON file outside the repository per operator, with the single property `DOMAIN_PROOF_KEY`. Supply its path via `DOTTAPE_PROOF_FILE` or `UNSTREAM_PROOF_FILE` below. Never include a key in the URL or in the Worker source. Review the build locally without provisioning or deploying anything.
 
 ```sh
-npx cf deploy --mode dottape-demo --no-provision --dry-run
-npx cf deploy --mode unstream-demo --no-provision --dry-run
+npx cf deploy --mode dottape-demo --no-provision --secrets-file "$DOTTAPE_PROOF_FILE" --dry-run
+npx cf deploy --mode unstream-demo --no-provision --secrets-file "$UNSTREAM_PROOF_FILE" --dry-run
 ```
 
 For an authorized release remove only `--dry-run` from the intended command. Confirm the mode before every deploy. Deployment applies the custom domain. Build each mode separately and avoid reusing prebuilt output from the other operator.

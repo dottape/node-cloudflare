@@ -140,7 +140,10 @@ export function createNode(pins?: ReadonlyMap<string, Pin>) {
 			}
 			if (path === "/.well-known/dottape-node.json") return json(capabilities, head);
 			try {
-				if (path === "/.well-known/dottape-verification.txt") return await verification(head);
+				if (path === "/.well-known/dottape-verification.txt") {
+					if (request.url.includes("?")) return empty(404);
+					return await verification(head);
+				}
 				const match = /^\/tapes\/([0-9a-f]{64})\.tape$/.exec(path);
 				if (!match) return empty(404);
 				return await download(request, match[1], pins);
