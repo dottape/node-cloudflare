@@ -2,7 +2,7 @@
 
 Serve authorized public `.tape` files from a private R2 bucket through a read-only Cloudflare Worker. A new node starts empty. Uploading an archive alone leaves it inaccessible until the operator publishes its release record.
 
-[Network](https://network.dottape.dev/) · [Catalog](https://registry.dottape.dev/) · [Downloads by node](https://stats.dottape.dev/#nodes) · [Federation RFC](https://dottape.dev/rfc/0002/) · [Source format](https://github.com/dottape/dottape.dev)
+[Apply to the registry](https://dottape.dev/nodes/) · [Network](https://network.dottape.dev/) · [Catalog](https://registry.dottape.dev/) · [Downloads by node](https://stats.dottape.dev/#nodes) · [Federation RFC](https://dottape.dev/rfc/0002/) · [Source format](https://github.com/dottape/dottape.dev)
 
 ![Release record, node storage check and public cassette download](docs/node-blueprint.svg)
 
@@ -72,6 +72,38 @@ curl -I "$URL" # 404 again
 ```
 
 The helper hashes one file up to 256 MiB and writes local metadata. It neither validates a ZIP nor sends data. `TAPES-dottape-node` is the local simulation name for the default configuration. If you rename the Worker, check the local R2 binding in the development server.
+
+## Apply to the DotTape registry
+
+Use the default Worker on a dedicated public HTTPS hostname with its own private bucket. Set your [pricing](src/pricing.ts) before deployment. The managed DotTape and Unstream demo nodes already have separate grants and do not use this process.
+
+1. Sign in at [Node applications](https://dottape.dev/nodes/) with a verified account. Enter the operator name and bare HTTPS origin. Use the final hostname without a path, query, redirect or custom port.
+2. Generate a proof and complete the check within **15 minutes**. Run the helper below from the repository root and paste the public proof at its prompt. It reads one line from stdin, validates 64 lowercase hex characters, and prepares three local files in a new ignored directory. No credentials or network access are needed for this step.
+
+```sh
+DIR=$(node scripts/admission.mjs) &&
+HASH=a85830d668be3f176107a77978b31df30c695c9df88f0cb465e5b6fb97c4e375
+```
+
+3. Stop if the helper reported an error. Confirm the Cloudflare account and actual R2 bucket name. The next commands **write to remote R2**. Use empty keys and stop on any error. The second PUT exposes a 427-byte silent test tape (`node-check.tape`) with one second per side. The final PUT exposes only the public proof. Use single-part uploads.
+
+```sh
+BUCKET=your-dedicated-node-bucket
+npx cf r2 objects put "public/$HASH.tape" --bucket-name "$BUCKET" --file "$DIR/node-check.tape" &&
+npx cf r2 objects put "published/$HASH.json" --bucket-name "$BUCKET" --file "$DIR/node-check.json" &&
+npx cf r2 objects put verification/domain.txt --bucket-name "$BUCKET" --file "$DIR/domain.txt"
+```
+
+4. Choose **Check my node**. The registry checks the proof, descriptor and pricing, both health endpoints, metrics, SHA-256 and the last 32 bytes. A new proof invalidates the previous one. If you replace it, update only `verification/domain.txt` from the new directory. Allow one minute between proofs.
+5. Once the application is **Under review**, or if you abandon the check, remove only the three objects you created. Remove the release record before the archive.
+
+```sh
+npx cf r2 objects delete verification/domain.txt --bucket-name "$BUCKET" --force &&
+npx cf r2 objects delete "published/$HASH.json" --bucket-name "$BUCKET" --force &&
+npx cf r2 objects delete "public/$HASH.tape" --bucket-name "$BUCKET" --force
+```
+
+A different account reviews the operator and terms within a seven-day window. Approval records the operator and origin privately for 30 days without automatic renewal. You can withdraw from the same console. A reviewer can revoke admission. Public listing, replica authorization for each edition and delivery reporting remain separate decisions.
 
 ## Prove control of a node origin
 
@@ -173,7 +205,7 @@ sequenceDiagram
     R->>R: Check hashes and current grants before renewal
 ```
 
-Only the two demo modes support automated checks. The registry requests `GET /.well-known/dottape-verification.txt?challenge=<nonce>` directly on the configured HTTPS origin. Use a fresh, random, single-use 64-character lowercase hexadecimal nonce. The Worker accepts exactly one canonical query and responds with 64 lowercase hexadecimal characters, no trailing newline and `Cache-Control: no-store`. Invalid queries, a mismatched origin or a missing or invalid secret return 404. A request without a query keeps the separate static R2 flow.
+Only the two demo modes support automated proof renewal. The registry requests `GET /.well-known/dottape-verification.txt?challenge=<nonce>` directly on the configured HTTPS origin. Use a fresh, random, single-use 64-character lowercase hexadecimal nonce. The Worker accepts exactly one canonical query and responds with 64 lowercase hexadecimal characters, no trailing newline and `Cache-Control: no-store`. Invalid queries, a mismatched origin or a missing or invalid secret return 404. A request without a query keeps the separate static R2 flow.
 
 The HMAC-SHA256 key is the literal UTF-8 encoding of `DOMAIN_PROOF_KEY`, exactly 64 lowercase hexadecimal characters. Do not hex-decode it. Sign the UTF-8 bytes of the following three lines with LF separators and **no final newline**. Replace the placeholders with the configured HTTPS origin without a trailing slash and the nonce.
 
