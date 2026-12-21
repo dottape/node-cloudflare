@@ -1,14 +1,30 @@
 name: README checks
 on:
   pull_request:
+    paths:
+      - '**/README.md'
+      - 'docs/**'
+      - 'src/demos.ts'
+      - 'src/pricing.ts'
+      - '.github/workflows/readmes.yml'
   push:
     branches: [main]
+    paths:
+      - '**/README.md'
+      - 'docs/**'
+      - 'src/demos.ts'
+      - 'src/pricing.ts'
+      - '.github/workflows/readmes.yml'
   schedule:
     - cron: "41 7 * * 3"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: readmes-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   readmes:
