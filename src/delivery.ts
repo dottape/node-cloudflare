@@ -14,7 +14,7 @@ async function report(origin: string, archive: string, secret: string) {
 	);
 	const message = utf8.encode(`dottape-delivery-v1\n${origin}\n${archive}\n${time}\n${nonce}`);
 	const signature = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, message)));
-	const response = await fetch("https://dottape.dev/api/analytics/delivery", {
+	const response = await fetch("https://api.dottape.dev/api/analytics/delivery", {
 		method: "POST",
 		redirect: "manual",
 		headers: { "Content-Type": "application/json" },

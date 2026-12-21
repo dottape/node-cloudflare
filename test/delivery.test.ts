@@ -40,7 +40,7 @@ it("preserves bytes and signs one report without request data after the stream c
 	await Promise.all(ctx.tasks);
 	expect(sink).toHaveBeenCalledTimes(1);
 	const [endpoint, init] = sink.mock.calls[0];
-	expect(endpoint).toBe("https://dottape.dev/api/analytics/delivery");
+	expect(endpoint).toBe("https://api.dottape.dev/api/analytics/delivery");
 	expect(init.method).toBe("POST");
 	expect(init.redirect).toBe("manual");
 	expect(init.headers).toEqual({ "Content-Type": "application/json" });
