@@ -183,7 +183,7 @@ Both use [the restricted entrypoint](src/demos.ts). Only _Harbour Lights_, its i
 
 ### Count full public deliveries
 
-Only the two configured demo nodes report deliveries. The generic template sends no reports. For a released, pinned archive, a successful full GET stream triggers one signed POST to `https://dottape.dev/api/analytics/delivery`. HEAD, Range (even a full fallback), failed transfers and requests with `X-DotTape-Probe: 1` are excluded. Set that header on technical checks. The counter measures completed server responses. It cannot tell who saved a file or played a track. A repeat download may count again.
+Only the two configured demo nodes report deliveries. The generic template sends no reports. For a released, pinned archive, a successful full GET stream triggers one signed POST to `https://api.dottape.dev/api/analytics/delivery`. HEAD, Range (even a full fallback), failed transfers and requests with `X-DotTape-Probe: 1` are excluded. Set that header on technical checks. The counter measures completed server responses. It cannot tell who saved a file or played a track. A repeat download may count again.
 
 Each report includes only the node origin, archive SHA-256, Unix time in milliseconds, fresh random nonce and HMAC-SHA256 signature. The demo node uses its own domain proof key with a distinct `dottape-delivery-v1` message prefix. It forwards no client headers, address or listener ID. The node streams the file once and reports in the background with a three-second timeout and no retry. Missed reports can undercount deliveries. Public totals follow the [weekly aggregation policy](https://dottape.dev/open-analytics/).
 
