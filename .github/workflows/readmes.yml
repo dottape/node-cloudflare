@@ -2,19 +2,19 @@ name: README checks
 on:
   pull_request:
     paths:
-      - '**/README.md'
-      - 'docs/**'
-      - 'src/demos.ts'
-      - 'src/pricing.ts'
-      - '.github/workflows/readmes.yml'
+      - "**/README.md"
+      - "docs/**"
+      - "src/demos.ts"
+      - "src/pricing.ts"
+      - ".github/workflows/readmes.yml"
   push:
     branches: [main]
     paths:
-      - '**/README.md'
-      - 'docs/**'
-      - 'src/demos.ts'
-      - 'src/pricing.ts'
-      - '.github/workflows/readmes.yml'
+      - "**/README.md"
+      - "docs/**"
+      - "src/demos.ts"
+      - "src/pricing.ts"
+      - ".github/workflows/readmes.yml"
   schedule:
     - cron: "41 7 * * 3"
   workflow_dispatch:
@@ -34,6 +34,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dottape/.github/.github/actions/readmes@79d275459ff2fe2e21c126fffb4e6b58a65d0999
+      - uses: dottape/.github/.github/actions/readmes@a6068ca9664df479533af56a64cfd50b60ee6615
         with:
           online: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
