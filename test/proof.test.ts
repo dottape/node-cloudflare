@@ -65,7 +65,7 @@ it("keeps static R2 challenges separate even when a proof cannot be signed", asy
 			"?challenge=" + challenge.toUpperCase(),
 			query.slice(0, -1),
 			query + "0",
-			query.replace("f", "%66"),
+			"?challenge=%66" + challenge.slice(1),
 			query + "%0A",
 			query + "#fragment",
 		]) {
